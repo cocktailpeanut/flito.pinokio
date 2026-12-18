@@ -60,7 +60,13 @@ def install(app, root):
     pip("open3d","onnxruntime-gpu","spconv-cu126==2.3.8")
     pip("--no-deps","--only-binary=:all:","--index-url","https://download.pytorch.org/whl/cu128","xformers==0.0.33.post2")
     if any(float(cap)>=10.0 for cap in env["TORCH_CUDA_ARCH_LIST"].split(";") if cap):
-        pip("--no-build-isolation","flash-attn==2.8.3.post2")
+        # No official flash-attn wheel for torch 2.9; use the prebuilt one (mjun0812/flash-attention-prebuild-wheels,
+        # built with the default archs incl. sm_100/sm_120) and only compile if that download fails.
+        try:
+            pip("https://github.com/mjun0812/flash-attention-prebuild-wheels/releases/download/v0.7.13/flash_attn-2.8.3%2Bcu128torch2.9-cp311-cp311-win_amd64.whl")
+        except subprocess.CalledProcessError:
+            print("Prebuilt flash-attn wheel unavailable; building from source.",flush=True)
+            pip("--no-build-isolation","flash-attn==2.8.3.post2")
     # pytorch3d: Meta publishes no Windows wheels. Use the community prebuilt wheel for
     # torch 2.9.1 + cu128 + cp311 (MiroPsota/torch_packages_builder), and only compile the
     # commit FLiTo pins on Linux if that download fails.
