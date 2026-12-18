@@ -23,3 +23,5 @@ venv
 
 # keep this file itself (the ".*" rule above would ignore it)
 !/.gitignore
+/tools/kaolin_shim/build/
+/tools/kaolin_shim/*.egg-info/

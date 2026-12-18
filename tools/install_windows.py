@@ -61,18 +61,20 @@ def install(app, root):
     pip("--no-deps","--only-binary=:all:","--index-url","https://download.pytorch.org/whl/cu128","xformers==0.0.33.post2")
     if any(float(cap)>=10.0 for cap in env["TORCH_CUDA_ARCH_LIST"].split(";") if cap):
         pip("--no-build-isolation","flash-attn==2.8.3.post2")
-    pip("--no-build-isolation","git+https://github.com/facebookresearch/pytorch3d.git@590f1630a5c83e053d7f34af2b2c0b4cb3794282")
-    pip("git+https://github.com/nianticlabs/spz.git@affd0ecea7fbb4c265ee119475af7ee5b2997482")
-    # Kaolin for FlexiCubes. The native C++ build follows upstream's pinned source.
-    kaolin=app/".win-build"/"kaolin"
-    kaolin.parent.mkdir(exist_ok=True)
-    if not kaolin.exists():
-        subprocess.run(["git","clone","--recursive","https://github.com/NVIDIAGameWorks/kaolin.git",str(kaolin)],check=True,env=env)
-    subprocess.run(["git","checkout","3915474ca2af92a569f6180c6a42efd92b17de26"],cwd=kaolin,check=True,env=env)
-    subprocess.run(["git","submodule","update","--init","--recursive"],cwd=kaolin,check=True,env=env)
-    pip("-r",kaolin/"tools"/"build_requirements.txt","-r",kaolin/"tools"/"viz_requirements.txt","-r",kaolin/"tools"/"requirements.txt")
-    # Match the editable source install used by FLiTo on Linux.
-    subprocess.run([sys.executable,"setup.py","develop"],cwd=kaolin,env=env,check=True)
+    # pytorch3d: Meta publishes no Windows wheels. Use the community prebuilt wheel for
+    # torch 2.9.1 + cu128 + cp311 (MiroPsota/torch_packages_builder), and only compile the
+    # commit FLiTo pins on Linux if that download fails.
+    try:
+        pip("https://github.com/MiroPsota/torch_packages_builder/releases/download/pytorch3d-0.7.9%2Bd9839a9/pytorch3d-0.7.9%2Bd9839a9pt2.9.1cu128-cp311-cp311-win_amd64.whl")
+    except subprocess.CalledProcessError:
+        print("Prebuilt pytorch3d wheel unavailable; building from source.",flush=True)
+        pip("--no-build-isolation","git+https://github.com/facebookresearch/pytorch3d.git@590f1630a5c83e053d7f34af2b2c0b4cb3794282")
+    # spz: no Windows wheel is published, and a source build links z.dll/zstd.dll that it does not ship.
+    # wheels/ holds one built from upstream 8551739 (zlib URL fix, #110), zstd static, z.dll vendored by delvewheel.
+    pip(root/"wheels"/"spz-1.1.0-cp311-cp311-win_amd64.whl")
+    # kaolin: FLiTo only needs kaolin.utils.testing.check_tensor (TRELLIS flexicubes asserts), as on macOS,
+    # and the CUDA build fails under MSVC; install the pure-Python stand-in in tools/kaolin_shim.
+    pip(root/"tools"/"kaolin_shim")
     (Path(sys.prefix)/".flito-cuda-home").write_text(env["CUDA_HOME"],encoding="utf-8")
     print("Windows dependency build finished; import/GPU verification follows.",flush=True)
     return env
