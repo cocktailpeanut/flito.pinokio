@@ -1,0 +1,25 @@
+ENVIRONMENT
+node_modules
+venv
+.env
+.*
+~*
+/logs/
+/cache/
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/QWEN.md
+/SPEC.md
+
+/app/
+/winenv/
+/node_modules/
+/.installed
+/projects/
+/__pycache__/
+**/__pycache__/
+*.pyc
+
+# keep this file itself (the ".*" rule above would ignore it)
+!/.gitignore

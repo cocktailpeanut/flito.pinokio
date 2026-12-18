@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLiTo</title>
+<link rel="stylesheet" href="/studio/static/style.css">
+<script type="importmap">{"imports":{"three":"/studio/vendor/three/build/three.module.js","three/addons/":"/studio/vendor/three/examples/jsm/","@sparkjsdev/spark":"/studio/vendor/spark/spark.module.js"}}</script>
+</head><body>
+<header>
+  <div class="brand"><strong>FLiTo</strong></div>
+  <span class="connection" id="connection"><i></i> Connecting</span>
+  <div class="header-actions"><button id="exportScene" title="Generate any missing meshes and export the arranged objects as one GLB">Export GLB</button><button id="saveScene" title="Export scene manifest and asset links">Save scene</button><button id="openScene">Open scene</button><button id="clearScene" class="quiet" title="Remove objects from the canvas">New scene</button></div>
+</header>
+<main>
+  <section class="viewport" id="viewport">
+    <div id="canvas"></div>
+    <div class="view-tools">
+      <button id="translate" class="active" title="Move (W)">Move <kbd>W</kbd></button>
+      <button id="rotate" title="Rotate (E)">Rotate <kbd>E</kbd></button>
+      <button id="scale" title="Scale (R)">Scale <kbd>R</kbd></button>
+      <span class="separator"></span><button id="fit" title="Frame the selected object or scene">Frame <kbd>F</kbd></button>
+    </div>
+    <div id="empty" class="empty">
+      <div class="empty-icon"><svg viewBox="0 0 72 72" fill="none" aria-hidden="true"><path d="M36 8 62 21v30L36 64 10 51V21L36 8Z M10 21l26 14 26-14 M36 35v29" stroke="currentColor" stroke-width="1.7"/><path d="M23 14 49 28" stroke="currentColor" stroke-width="1.7" stroke-dasharray="3 4"/></svg></div>
+      <h1>Drop an image</h1><p>Generate an object and arrange it in your scene.</p>
+      <button id="emptyAdd" class="primary">+ Add image</button>
+      <span class="small">PNG, JPEG or WebP · generated locally</span>
+    </div>
+    <div id="dropOverlay">Drop image to create an object</div>
+    <div class="view-footer"><span><span class="axis-x">X</span> <span class="axis-y">Y</span> <span class="axis-z">Z</span></span><span>Orbit: drag · Pan: right drag · Zoom: scroll</span><span id="count">0 objects</span></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </section>
+  <aside>
+    <div class="panel-section add-section"><div class="panel-heading"><h2>Create</h2><span class="subtle">Image → 3D</span></div>
+      <button class="primary wide" id="addImage">+ Add image</button>
+      <label class="toggle"><input id="removeBg" type="checkbox" checked> Remove background</label>
+      <div id="progress" hidden aria-live="polite"><div class="progress-top"><span id="progressText">Preparing</span><span id="progressPct"></span></div><div class="track"><div id="progressBar"></div></div></div>
+      <p id="engineError" class="warning" hidden></p>
+    </div>
+    <div class="panel-section objects-section"><div class="panel-heading"><h2>Objects</h2><span id="objectCount" class="subtle">0</span></div>
+      <div id="objects" class="objects"><p class="muted">Your generated objects will appear here.</p></div>
+    </div>
+    <div class="panel-section property-section" id="properties" hidden>
+      <div class="panel-heading"><h2>Selection</h2><button class="icon-button danger" id="delete" title="Delete selected object">Delete</button></div>
+      <label class="field">Name<input id="objectName" maxlength="80"></label>
+      <label class="field">Position <div class="xyz"><label>X<input type="number" id="px" step=".1"></label><label>Y<input type="number" id="py" step=".1"></label><label>Z<input type="number" id="pz" step=".1"></label></div></label>
+      <label class="field">Rotation Y <input id="ry" type="number" step="5"></label>
+      <label class="field">Scale <input id="uniformScale" type="number" min=".01" max="100" step=".1"></label>
+      <div class="export-actions"><button id="downloadSplat">Download PLY</button><button id="mesh">Create GLB mesh</button></div>
+      <button id="toggleMesh" hidden class="wide">Show mesh</button>
+      <p id="meshNote" class="small"></p>
+    </div>
+    <footer><a href="https://github.com/apple-aiml-research/ml-flito/blob/main/LICENSE_MODEL" target="_blank" rel="noopener">Research use only</a><span id="engineName">FLiTo</span></footer>
+  </aside>
+</main>
+<input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+<input id="sceneInput" type="file" accept=".json,application/json" hidden>
+<script type="module" src="/studio/static/app.js"></script>
+</body></html>
