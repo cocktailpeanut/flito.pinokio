@@ -10,6 +10,7 @@ else:
     print("CUDA:",torch.cuda.get_device_name(0), "VRAM GiB:",round(torch.cuda.get_device_properties(0).total_memory/2**30,1))
 if sys.platform=="win32":
     os.environ["TORCHDYNAMO_DISABLE"]="1"
+    os.environ["XFORMERS_FORCE_DISABLE_TRITON"]="1"  # no Triton on Windows; skip xFormers' warning traceback
     os.environ["ATTN_BACKEND"]="xformers"
     os.environ["SPARSE_ATTN_BACKEND"]="xformers"
     os.environ["SPARSE_BACKEND"]="spconv"

@@ -103,6 +103,26 @@ def persist_tokens(app):
     g["remember_result"]=save
     g["stored_result"]=restore
 
+def gpu_gib():
+    """Total memory of the CUDA card FLiTo runs on, in GiB, or None without CUDA (e.g. macOS)."""
+    import torch
+    return torch.cuda.get_device_properties(0).total_memory/2**30 if torch.cuda.is_available() else None
+
+def memory_args():
+    """Fit FLiTo on smaller CUDA cards. Its SDF mesh step peaks at about 12 GB of PyTorch memory with
+    FlexiCubes on the GPU (about 10 GB on the CPU), plus CUDA's overhead and the desktop; background
+    removal on CUDA takes about 1 GB more."""
+    gib=gpu_gib()
+    if gib is None: return []
+    extra=[]
+    if gib<15:  # 12 GB-class cards
+        print("GPU under 16 GB: running FlexiCubes on the CPU so SDF meshes fit (2-3 s slower per mesh).",flush=True)
+        extra+=["--sdf_mesh_flexicubes_device","cpu"]
+    if gib<17:  # 12 and 16 GB-class cards
+        print("GPU of 16 GB or less: background removal runs on the CPU to save about 1 GB (about 0.5 s slower per image).",flush=True)
+        extra+=["--rembg_device","cpu"]
+    return extra
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--port",type=int,default=7860)
@@ -116,6 +136,8 @@ def main():
             os.environ["CUDA_PATH"]=home
             os.environ["PATH"]=str(Path(home)/"bin")+os.pathsep+os.environ["PATH"]
         os.environ.setdefault("TORCHDYNAMO_DISABLE","1")
+        # No Triton on Windows (compiling gave no speedup); skip xFormers' Triton check and its warning traceback.
+        os.environ.setdefault("XFORMERS_FORCE_DISABLE_TRITON","1")
         os.environ.setdefault("ATTN_BACKEND","xformers")
         os.environ.setdefault("SPARSE_ATTN_BACKEND","xformers")
         os.environ.setdefault("SPARSE_BACKEND","spconv")
@@ -138,6 +160,7 @@ def main():
     path=UPSTREAM/"demos/flito/fastapi_flito_demo.py"
     sys.path.insert(0,str(path.parent))
     sys.argv=[str(path),"--port",str(args.port),"--rembg_model","u2net","--first_splat_format","ply","--no_sdf_mesh_warmup"]
+    sys.argv+=memory_args()
     try: runpy.run_path(str(path),run_name="__main__")
     finally: uvicorn.run=original
 

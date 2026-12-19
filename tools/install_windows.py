@@ -57,7 +57,9 @@ def install(app, root):
     pip("setuptools==80.10.2","wheel==0.48.0","ninja","cmake","packaging","psutil","numpy>=2")
     pip("--index-url","https://download.pytorch.org/whl/cu128","torch==2.9.1","torchvision==0.24.1","torchaudio==2.9.1")
     pip("-e",str(app/"libraries"/"plibs"),"-e",str(app/"libraries"/"blender_rendering"),"-e",".[infer,trellis]")
-    pip("open3d","onnxruntime-gpu","spconv-cu126==2.3.8")
+    # onnxruntime-gpu 1.27+ is built for CUDA 13 (cublasLt64_13.dll); 1.26.0 is the last for CUDA 12,
+    # so background removal can run on the GPU next to torch's CUDA 12.8.
+    pip("open3d","onnxruntime-gpu==1.26.0","spconv-cu126==2.3.8")
     pip("--no-deps","--only-binary=:all:","--index-url","https://download.pytorch.org/whl/cu128","xformers==0.0.33.post2")
     if any(float(cap)>=10.0 for cap in env["TORCH_CUDA_ARCH_LIST"].split(";") if cap):
         # No official flash-attn wheel for torch 2.9; use the prebuilt one (mjun0812/flash-attention-prebuild-wheels,
