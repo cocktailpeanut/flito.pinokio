@@ -29,15 +29,15 @@ Install creates an isolated runtime, checks GPU availability, installs the brows
 | Platform | Backend | Status |
 | --- | --- | --- |
 | Apple Silicon, macOS 14+ | MLX/PyTorch MPS + Metal FlexGEMM, Apple's pinned Pixi environment | Official upstream path; installed and run through Pinokio on an M1 Max (64 GB): about 9 s per image (1-step) and 20–30 s per SDF mesh |
-| Linux x86-64 + NVIDIA | PyTorch CUDA 12.8, upstream Pixi inference environment | Official upstream path adapted to detect GPU architecture; actual GPU inference untested |
+| Linux x86-64 + NVIDIA | PyTorch CUDA 12.8 from prebuilt wheels, Pinokio Conda Python 3.11 (`linuxenv`) | No CUDA extensions are compiled (upstream's setup compiles them for an hour or more); actual install and GPU inference untested |
 | Windows 10/11 x64 + NVIDIA | Native PyTorch CUDA 12.8, Pinokio Conda Python 3.11 | Experimental port; installed and run through Pinokio on Windows 11 with an RTX A4500 (20 GB): about 2 s per image (1-step) and 4–6 s per SDF mesh |
 
 Prerequisites:
 - A current Pinokio 8 installation and Git/Node supplied by Pinokio.
 - macOS: Apple Silicon; Xcode Command Line Tools (`xcode-select --install` if missing). Optional, for faster SDF meshes: Xcode's Metal Toolchain (included with full Xcode, or `xcodebuild -downloadComponent MetalToolchain`), then Reinstall.
-- Linux: NVIDIA driver R570 or newer; Ubuntu/Debian-style system is the upstream tested target. Upstream setup may ask for sudo to install system libraries.
+- Linux: NVIDIA driver R570 or newer; glibc 2.35+ (Ubuntu 22.04 or newer). Install may ask for sudo to install the system libraries upstream's setup lists (headless Open3D). Instead of upstream's `env/setup.sh`, which compiles nvdiffrast, flash-attn, PyTorch3D, Kaolin, torchsparse and fused-ssim, `tools/install_linux.py` installs prebuilt wheels for torch 2.9.1 + CUDA 12.8: nvdiffrast (the commit upstream pins) and PyTorch3D from MiroPsota/torch_packages_builder, flash-attn from mjun0812/flash-attention-prebuild-wheels, and the same Kaolin stand-in as Windows. torchsparse and fused-ssim are skipped (the demo uses spconv; fused-ssim only serves evaluation scripts), and SPZ is built best effort (the Studio saves PLY). `torch.compile` is off, as on Windows.
 - Windows: NVIDIA CUDA-compatible driver, Visual Studio 2022 Build Tools with Desktop development with C++ and the Windows SDK. The launcher attempts to reuse CUDA 12.8 or install it in its isolated conda environment. If the toolkit installation fails, install CUDA Toolkit 12.8 manually and retry. Windows installs prebuilt wheels for PyTorch3D (community build) and SPZ (`wheels/`, built from upstream commit 8551739), and a small stand-in for Kaolin (`tools/kaolin_shim/`) since FLiTo only uses its `check_tensor` helper, as on macOS. No Docker/WSL. RTX 30/40 series are the initial test target; RTX 50 series need additional FlashAttention support and may be harder to build.
-- NVIDIA GPU memory (see [GPU memory](#gpu-memory)): 16 GB or more recommended, 12 GB expected minimum, 8 GB not enough.
+- NVIDIA GPU (Windows and Linux): RTX 30 series / Ampere or newer (compute capability 8.0+), such as RTX 30/40/50, RTX A-series, A10, L4, A100 and H100. Older cards (T4, V100, RTX 20 series, GTX) are not supported: FLiTo runs in bfloat16 and its attention kernels need 8.0+. GPU memory (see [GPU memory](#gpu-memory)): 16 GB or more recommended, 12 GB minimum. Install checks both first (`tools/check_gpu.py`) and stops with a message, before downloading anything, on a machine that does not qualify.
 - Disk: upstream model assets total about 8 GB before environment and CUDA compile caches (this app uses U2-Net instead of BRIA). Allow ample extra free disk space for package builds. Each generation also keeps its PLY (100–200 MB) in `app/results/viewer_assets`.
 - WebGL 2 browser with GPU acceleration.
 
@@ -58,7 +58,7 @@ The launcher picks settings from the card's memory, so nothing needs to be confi
 | 20 GB or more | GPU (about 1 GB, 0.08 s per image) | GPU | Tested (20 GB) |
 | 16 GB | CPU (about 0.5 s more per image) | GPU | Simulated with a memory cap |
 | 12 GB | CPU | CPU (meshes 2–3 s slower) | Simulated with a memory cap; not tried on a real 12 GB card |
-| 8 GB | — | — | Does not start |
+| Under 12 GB | — | — | Install stops (the models alone take about 8.3 GB; a 9 GB cap failed at startup) |
 
 Without these settings a 12 GB card can generate but not make meshes, since the default mesh step needs up to about 12 GB on its own. Cards under about 12 GB cannot be helped this way: FLiTo's models need about 8.3 GB just to load and must stay on the GPU.
 
@@ -260,7 +260,7 @@ await download(mesh.glb_filename, "object.glb");
 
 The delivered UI was exercised using Chromium and a local **synthetic** FastAPI fixture that implements the upstream request and streaming response shapes. The test covers adding/rendering two actual PLY splat objects, naming and transforms, individual GLB decode/download, toggling display, combined GLB export and its scene nodes, disk persistence in a fresh browser context, save/reopen, and deletion. The fixture does not perform AI inference. The source and installer scripts are syntax checked; the launcher menu state and readiness regex are unit tested.
 
-On macOS (M1 Max, macOS 27.2) Install, Start, generation, SDF mesh decoding and asset persistence were run through Pinokio with the real model. On Windows 11 with an RTX A4500 (20 GB), Install, Start, generation and SDF mesh decoding were run through Pinokio with the real model, and the memory figures above were measured there; smaller cards were simulated by capping PyTorch's memory. Linux/NVIDIA inference and dependency builds were **not** run on hardware. Native Windows installation is a best-effort port, not a validated supported platform. If install fails, capture the Pinokio Terminal log, particularly the failing extension and CUDA/PyTorch versions.
+On macOS (M1 Max, macOS 27.2) Install, Start, generation, SDF mesh decoding and asset persistence were run through Pinokio with the real model. On Windows 11 with an RTX A4500 (20 GB), Install, Start, generation and SDF mesh decoding were run through Pinokio with the real model, and the memory figures above were measured there; smaller cards were simulated by capping PyTorch's memory. The wheel-based Linux install was **not** run on hardware yet: every pinned package was checked to have a Linux x86-64 Python 3.11 wheel, but installing and generating on Linux are untested. Native Windows installation is a best-effort port, not a validated supported platform. If install fails, capture the Pinokio Terminal log, particularly the failing extension and CUDA/PyTorch versions.
 
 For reproducing the mock test without a model:
 ```sh

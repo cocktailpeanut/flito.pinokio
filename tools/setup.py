@@ -33,19 +33,6 @@ def pixi():
     home = Path.home() / ".pixi" / "bin" / "pixi"
     return str(home) if home.exists() else shutil.which("pixi") or "pixi"
 
-def set_arch():
-    if platform.system() != "Linux": return
-    try:
-        caps = subprocess.check_output(["nvidia-smi","--query-gpu=compute_cap","--format=csv,noheader"],text=True).splitlines()
-    except (OSError,subprocess.CalledProcessError):
-        raise SystemExit("NVIDIA driver not detected. Install a CUDA 12.8-compatible driver and retry.")
-    if not caps or any(not re.fullmatch(r"\d+\.\d+",c.strip()) for c in caps):
-        raise SystemExit("Could not determine NVIDIA compute capability.")
-    p = APP/"pyproject.toml"
-    s = p.read_text(encoding="utf-8")
-    arch = ";".join(sorted({"8.0","9.0","10.0",*(c.strip() for c in caps)}))
-    p.write_text(re.sub(r'TORCH_CUDA_ARCH_LIST = "[^"]+"',f'TORCH_CUDA_ARCH_LIST = "{arch}"',s),encoding="utf-8")
-
 def mtlgemm(env):
     """Optional upstream Metal FlexGEMM: faster SDF mesh decoding on Apple silicon. Best effort;
     without it upstream runs the mesh decoder's sparse convolutions with PyTorch."""
@@ -58,18 +45,21 @@ def mtlgemm(env):
         print("Note: Metal FlexGEMM build failed; SDF meshes use the slower PyTorch path.",flush=True)
 
 def unix():
+    """macOS: Apple's pinned Pixi environment. (Linux installs from prebuilt wheels: see linux().)"""
+    if platform.system() != "Darwin": raise SystemExit("The Pixi install is for macOS; Linux uses `setup.py linux`.")
     # Upstream's post-install runs pip inside its pixi (conda) env, which is not a venv; Pinokio's
     # shells set PIP_REQUIRE_VIRTUALENV=true, so pip would refuse.
     env = dict(os.environ, PIXI_ENV="infer", PIP_REQUIRE_VIRTUALENV="false")
-    if platform.system() == "Darwin":
-        run("xcode-select","-p")
-        script = "env/setup_mac.sh"
-    else:
-        set_arch()
-        script = "env/setup.sh"
-    run("bash",script,cwd=APP,env=env)
-    if platform.system() == "Darwin": mtlgemm(env)
+    run("xcode-select","-p")
+    run("bash","env/setup_mac.sh",cwd=APP,env=env)
+    mtlgemm(env)
     run(pixi(),"run","-e","infer","python",ROOT/"tools/verify_runtime.py",cwd=APP)
+    STAMP.write_text(COMMIT,encoding="utf-8")
+
+def linux():
+    from install_linux import install
+    env=install(APP,ROOT)
+    run(sys.executable,ROOT/"tools/verify_runtime.py",cwd=APP,env=env)
     STAMP.write_text(COMMIT,encoding="utf-8")
 
 def windows():
@@ -85,13 +75,13 @@ def launch(port):
 def reset():
     # Preserve scene assets and model download caches if possible. Never delete projects.
     STAMP.unlink(missing_ok=True)
-    for path in (APP/".pixi", ROOT/"winenv", ROOT/"node_modules"):
+    for path in (APP/".pixi", ROOT/"winenv", ROOT/"linuxenv", ROOT/"node_modules"):
         if path.exists(): shutil.rmtree(path)
     print("Runtime reset. Downloaded upstream source, checkpoints and projects retained.")
 
 if __name__ == "__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("action",choices=["prepare","unix","windows","launch","reset"])
+    parser.add_argument("action",choices=["prepare","unix","linux","windows","launch","reset"])
     parser.add_argument("--port",default="7860")
     args=parser.parse_args()
     if args.action=="launch": launch(args.port)

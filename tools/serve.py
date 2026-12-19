@@ -141,6 +141,10 @@ def main():
         os.environ.setdefault("ATTN_BACKEND","xformers")
         os.environ.setdefault("SPARSE_ATTN_BACKEND","xformers")
         os.environ.setdefault("SPARSE_BACKEND","spconv")
+    elif sys.platform.startswith("linux"):
+        # torch.compile's Triton kernels need a C compiler at runtime, which the wheel-based linuxenv does not
+        # ship (upstream's Pixi env did); compiling also gave no speedup for the one-step model (measured on Windows).
+        os.environ.setdefault("TORCHDYNAMO_DISABLE","1")
     original=uvicorn.run
     def launch(app,*a,**kw):
         # Upstream demo is permissive; this same-origin local UI needs no CORS.

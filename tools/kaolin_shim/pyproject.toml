@@ -1,4 +1,4 @@
-# Stand-in for NVIDIA kaolin on Windows. FLiTo reaches kaolin only through TRELLIS's flexicubes
+# Stand-in for NVIDIA kaolin on Windows and Linux. FLiTo reaches kaolin only through TRELLIS's flexicubes
 # module, which imports kaolin.utils.testing.check_tensor for optional shape asserts. FLiTo stubs
 # the same function on macOS (src/lito/integrations/trellis/__init__.py). Compiling real kaolin
 # fails under MSVC (kaolin/csrc/ops/mesh/triangle_hash.cpp).
