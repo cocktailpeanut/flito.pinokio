@@ -62,9 +62,20 @@ def linux():
     run(sys.executable,ROOT/"tools/verify_runtime.py",cwd=APP,env=env)
     STAMP.write_text(COMMIT,encoding="utf-8")
 
+def quiet_activate_hooks():
+    """Conda's vs2017 and cuda-nvcc activation hooks start with `@echo on`. In Pinokio's shell the
+    prompt lines they echo look like the command already finished, so start.js stops before
+    serve.py runs. Turn their echo off; nothing else in the hooks changes."""
+    for bat in (Path(sys.prefix)/"etc"/"conda"/"activate.d").glob("*.bat"):
+        data=bat.read_bytes()
+        if data[:8].lower()==b"@echo on":
+            bat.write_bytes(b"@echo off"+data[8:])
+            print("Quieted activation hook:",bat.name,flush=True)
+
 def windows():
     from install_windows import install
     env=install(APP,ROOT)
+    quiet_activate_hooks()
     run(sys.executable,ROOT/"tools/verify_runtime.py",cwd=APP,env=env)
     STAMP.write_text(COMMIT,encoding="utf-8")
 
